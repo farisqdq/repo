@@ -61,9 +61,23 @@
         }
 
         .tab-active {
-            background-color: #ea580c; /* orange-600 */
+            background-color: transparent;
             color: white;
-            border-color: #ea580c;
+            border-color: transparent;
+        }
+        #dayTabs { position: relative; }
+        #dayTabs > button { position: relative; z-index: 1; }
+        #dayTabs > .tab-pill {
+            position: absolute;
+            z-index: 0;
+            background-color: #ea580c; /* orange-600 */
+            border: 1px solid #ea580c;
+            border-radius: 0.5rem;
+            box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1);
+            pointer-events: none;
+        }
+        @media (prefers-reduced-motion: reduce) {
+            #dayTabs > .tab-pill { transition: none !important; }
         }
         .tab-inactive {
             background-color: white;
@@ -519,6 +533,10 @@
 
         function renderTabs() {
             dayTabsContainer.innerHTML = '';
+            const pill = document.createElement('span');
+            pill.className = 'tab-pill';
+            pill.setAttribute('aria-hidden', 'true');
+            dayTabsContainer.appendChild(pill);
             workoutData.forEach((day, index) => {
                 const btn = document.createElement('button');
                 btn.className = `px-4 py-2 rounded-lg text-sm font-semibold border transition-colors duration-200 ${index === currentDayIndex ? 'tab-active' : 'tab-inactive'}`;
@@ -526,7 +544,33 @@
                 btn.onclick = () => loadDay(index);
                 dayTabsContainer.appendChild(btn);
             });
+            movePill(currentDayIndex, false);
         }
+
+        // Tab pill glide: the edge in the direction of travel moves first, the other catches up
+        let lastPillIndex = null;
+        function movePill(index, animate) {
+            const pill = dayTabsContainer.querySelector('.tab-pill');
+            const tab = dayTabsContainer.querySelectorAll('button')[index];
+            if (!pill || !tab) return;
+            const left = tab.offsetLeft;
+            const right = dayTabsContainer.clientWidth - (tab.offsetLeft + tab.offsetWidth);
+            const forward = lastPillIndex === null || index >= lastPillIndex;
+            const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+            if (!animate || reduce) {
+                pill.style.transition = 'none';
+            } else {
+                const lead = '180ms ease-out';
+                const trail = '300ms ease-out';
+                pill.style.transition = `left ${forward ? trail : lead}, right ${forward ? lead : trail}, top 250ms ease-out, height 250ms ease-out`;
+            }
+            pill.style.left = left + 'px';
+            pill.style.right = right + 'px';
+            pill.style.top = tab.offsetTop + 'px';
+            pill.style.height = tab.offsetHeight + 'px';
+            lastPillIndex = index;
+        }
+        window.addEventListener('resize', () => movePill(currentDayIndex, false));
 
         function loadDay(index) {
             currentDayIndex = index;
@@ -542,14 +586,15 @@
             nutritionResult.classList.add('hidden');
 
             // Update Tabs Styling
-            const tabs = dayTabsContainer.children;
+            const tabs = dayTabsContainer.querySelectorAll('button');
             for (let i = 0; i < tabs.length; i++) {
                 if (i === index) {
-                    tabs[i].className = 'px-4 py-2 rounded-lg text-sm font-semibold border transition-colors duration-200 tab-active shadow-md';
+                    tabs[i].className = 'px-4 py-2 rounded-lg text-sm font-semibold border transition-colors duration-200 tab-active';
                 } else {
                     tabs[i].className = 'px-4 py-2 rounded-lg text-sm font-semibold border transition-colors duration-200 tab-inactive';
                 }
             }
+            movePill(index, true);
 
             // Calculate Total Sets
             const totalSets = data.exercises.reduce((acc, curr) => acc + curr.sets, 0);
